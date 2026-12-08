@@ -82,12 +82,18 @@ scene() {  # name video args...
   return 0
 }
 
+# SHOT_LANGS (e.g. "en ru es de"): each scene once per language (-AppleLanguages/-AppleLocale); non-English shots
+# are named iphone-<lang>-<scene>. SHOT_ONLY (comma list of scene names) limits the scenes; empty = all.
 if [ -n "$SCENES" ] && [ -f "$SCENES" ]; then
-  while IFS='|' read -r name video args; do
-    case "$name" in ''|'#'*) continue;; esac
-    # shellcheck disable=SC2086
-    scene "$name" "$video" $args < /dev/null
-  done < "$SCENES"
+  for lang in ${SHOT_LANGS:-en}; do
+    case "$lang" in en) pre=""; extra="";; *) pre="$lang-"; region=$(echo "$lang" | tr a-z A-Z); [ "$lang" = en ] || extra="-AppleLanguages ($lang) -AppleLocale ${lang}_$region";; esac
+    while IFS='|' read -r name video args; do
+      case "$name" in ''|'#'*) continue;; esac
+      if [ -n "${SHOT_ONLY:-}" ]; then case ",$SHOT_ONLY," in *",$name,"*) ;; *) continue;; esac; fi
+      # shellcheck disable=SC2086
+      scene "$pre$name" "$video" $args $extra < /dev/null
+    done < "$SCENES"
+  done
 else
   scene app 0
 fi

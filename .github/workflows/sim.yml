@@ -13,6 +13,12 @@ on:
       mode:
         description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | build (compile check)
         default: all
+      langs:
+        description: plain iPhone capture languages, space-separated (en ru es de)
+        default: en
+      only:
+        description: comma list of scene names to capture (empty = all)
+        default: ''
       beta:
         description: compile with STARWINDOW_BETA (TestFlight «Pro (test)» switch) to check that code path
         type: boolean
@@ -35,6 +41,8 @@ jobs:
       APP: Starwindow
       SRC_REF: ${{ inputs.ref || 'main' }}
       MODE: ${{ inputs.mode || 'all' }}
+      SHOT_LANGS: ${{ inputs.langs || 'en' }}
+      SHOT_ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v4
         with:
