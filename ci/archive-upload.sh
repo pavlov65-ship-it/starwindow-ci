@@ -75,6 +75,8 @@ archive() {
   need BUILD_NUMBER
   rm -rf "$BUILD"; mkdir -p "$BUILD/src" "$BUILD/gen" "$WORK"
   cp "$SRC"/*.swift "$BUILD/src/"
+  # String Catalogs (Localizable, InfoPlist): xcodegen adds them as resources, Xcode compiles them into lproj folders
+  for cat in "$SRC"/*.xcstrings; do [ -f "$cat" ] && cp "$cat" "$BUILD/src/"; done
   if [ -d "$SRC/Shared" ]; then cp "$SRC"/Shared/*.swift "$BUILD/src/"; fi
   # Info.plist: drop the simulator-only keys, set build number and export compliance (no non-exempt encryption).
   local plist="$BUILD/gen/Info.plist"
@@ -121,6 +123,7 @@ XML
   if [ "$widgets" = 1 ]; then
     mkdir -p "$BUILD/wsrc"
     cp "$SRC"/Widgets/*.swift "$BUILD/wsrc/"
+    if [ -f "$SRC/Localizable.xcstrings" ]; then cp "$SRC/Localizable.xcstrings" "$BUILD/wsrc/"; fi
     if [ -d "$SRC/Shared" ]; then cp "$SRC"/Shared/*.swift "$BUILD/wsrc/"; fi
     local wplistgen="$BUILD/gen/Widgets-Info.plist" ver
     cp "$SRC/Widgets/Info.plist" "$wplistgen"

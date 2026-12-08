@@ -72,7 +72,10 @@ compile_failed() { echo "compile failed (source lines hidden, public log):" >&2;
 # (no mapfile: macOS /bin/bash is 3.2)
 SOURCES=(); while IFS= read -r f; do SOURCES+=("$f"); done < <(pick ""; pick "Shared/"; pick "LivingScenes/")
 echo "${#SOURCES[@]} app sources"
+# -emit-localized-strings: the compiler lists every localizable string (.stringsdata) for the String Catalog sync below
+rm -rf "$ROOT/build/loc"; mkdir -p "$ROOT/build/loc/app" "$ROOT/build/loc/widget"
 xcrun -sdk iphonesimulator swiftc -parse-as-library -O ${DEFINES[@]+"${DEFINES[@]}"} \
+  -emit-localized-strings -emit-localized-strings-path "$ROOT/build/loc/app" \
   -target "arm64-apple-ios$MIN-simulator" -sdk "$SDK" \
   "${SOURCES[@]}" -o "$OUT/$NAME" > "$ROOT/build/compile.log" 2>&1 \
   || compile_failed
@@ -94,6 +97,12 @@ fi
 if [ -n "$BASE" ]; then copy_res "$BASE/Resources" "$OUT" filter; copy_res "$BASE/Widgets/Resources" "$OUT" filter; fi
 copy_res "$SRC/Resources" "$OUT"
 copy_res "$SRC/Widgets/Resources" "$OUT"
+# String Catalogs (app/<Name>/*.xcstrings, e.g. Localizable + InfoPlist) become <lang>.lproj/*.strings(dict).
+loc_compile() {  # catalog dest
+  xcrun xcstringstool compile "$1" --output-directory "$2" > "$ROOT/build/xcstrings.log" 2>&1 \
+    || { echo "xcstrings: compile failed for ${1##*/}"; tail -n 20 "$ROOT/build/xcstrings.log"; exit 1; }
+}
+for cat in "$SRC"/*.xcstrings; do [ -f "$cat" ] && loc_compile "$cat" "$OUT" && echo "strings: ${cat##*/} compiled"; done
 # Simulator only: the local StoreKit configuration, read by the paywall in -demo runs (never archived).
 if [ -f "$SRC/StoreKit/$NAME.storekit" ]; then cp "$SRC/StoreKit/$NAME.storekit" "$OUT/"; fi
 # Widget extension (app/<Name>/Widgets): its own executable in PlugIns/<Name>Widgets.appex.
@@ -103,16 +112,29 @@ if [ -f "$SRC/Widgets/Info.plist" ]; then
   mkdir -p "$APPEX"
   WSOURCES=(); while IFS= read -r f; do WSOURCES+=("$f"); done < <(pick "Widgets/"; pick "Shared/")
   xcrun -sdk iphonesimulator swiftc -parse-as-library -O -application-extension ${DEFINES[@]+"${DEFINES[@]}"} \
+    -emit-localized-strings -emit-localized-strings-path "$ROOT/build/loc/widget" \
     -target "arm64-apple-ios$MIN-simulator" -sdk "$SDK" \
     "${WSOURCES[@]}" -o "$APPEX/$WEXE" > "$ROOT/build/compile.log" 2>&1 \
     || compile_failed
   cp "$SRC/Widgets/Info.plist" "$APPEX/Info.plist"
   if [ -n "$BASE" ]; then copy_res "$BASE/Widgets/Resources" "$APPEX" filter; fi
   copy_res "$SRC/Widgets/Resources" "$APPEX"
+  if [ -f "$SRC/Localizable.xcstrings" ]; then loc_compile "$SRC/Localizable.xcstrings" "$APPEX"; fi
   for f in $(/usr/libexec/PlistBuddy -c 'Print :UIAppFonts' "$SRC/Widgets/Info.plist" | grep -o '[A-Za-z0-9_-]*\.ttf'); do cp "$(own_or_base "Resources/$f")" "$APPEX/"; done
   WPRIV="$(own_or_base Widgets/PrivacyInfo.xcprivacy)"; if [ -n "$WPRIV" ]; then cp "$WPRIV" "$APPEX/"; fi
   if [ -f "$SRC/Widgets/widgets.entitlements" ]; then codesign -f -s - --entitlements "$SRC/Widgets/widgets.entitlements" "$APPEX"; else codesign -f -s - "$APPEX"; fi
   echo "widget extension $WEXE.appex built (${#WSOURCES[@]} sources)"
+fi
+# Catalog sync (what Xcode does on build): add the strings the compiler found, mark the ones no longer used. The
+# synced catalog goes to out/ for the artifact, so new UI strings get translated without a Mac.
+if [ -f "$SRC/Localizable.xcstrings" ]; then
+  mkdir -p "$ROOT/out" "$ROOT/build/sync"; cp "$SRC/Localizable.xcstrings" "$ROOT/build/sync/"
+  SD=(); while IFS= read -r f; do SD+=("$f"); done < <(find "$ROOT/build/loc" -name '*.stringsdata')
+  if [ ${#SD[@]} -gt 0 ] && xcrun xcstringstool sync "$ROOT/build/sync/Localizable.xcstrings" --stringsdata "${SD[@]}" > "$ROOT/build/sync.log" 2>&1; then
+    cp "$ROOT/build/sync/Localizable.xcstrings" "$ROOT/out/Localizable.synced.xcstrings"; echo "strings: catalog synced (${#SD[@]} stringsdata)"
+  else
+    echo "strings: sync skipped (${#SD[@]} stringsdata)"; tail -n 20 "$ROOT/build/sync.log" 2>/dev/null || true
+  fi
 fi
 if [ -f "$SRC/$NAME.entitlements" ]; then codesign -f -s - --entitlements "$SRC/$NAME.entitlements" "$OUT"; else codesign -f -s - "$OUT"; fi
 echo "built $OUT ($(du -sh "$OUT" | cut -f1))"
