@@ -8,6 +8,10 @@ on:
       ref:
         description: private repo ref
         default: main
+      beta:
+        description: "TestFlight-only «Pro (test)» switch (compile flag STARWINDOW_BETA). MUST be false for a build meant for App Review / the App Store."
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -54,7 +58,7 @@ jobs:
           # build number = run number; a re-run of the same run gets run.attempt
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
           [ "$GITHUB_RUN_ATTEMPT" = 1 ] || BUILD_NUMBER="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-          BUILD_NUMBER="$BUILD_NUMBER" bash ci/archive-upload.sh archive
+          BUILD_NUMBER="$BUILD_NUMBER" BETA="${{ inputs.beta && '1' || '0' }}" bash ci/archive-upload.sh archive
       - name: Upload to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

@@ -13,6 +13,10 @@ on:
       mode:
         description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | build (compile check)
         default: all
+      beta:
+        description: compile with STARWINDOW_BETA (TestFlight «Pro (test)» switch) to check that code path
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -52,7 +56,7 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
       - name: Build for simulator
-        run: bash ci/build-sim.sh "$APP"
+        run: BETA="${{ inputs.beta && '1' || '0' }}" bash ci/build-sim.sh "$APP"
       - name: Duo capture
         if: matrix.target == 'duo' && env.MODE != 'build'
         timeout-minutes: 70

@@ -112,6 +112,10 @@ XML
   if [ "$widgets" = 1 ] && $PB -c 'Print :Entitlements:com.apple.security.application-groups' "$aplist" 2>/dev/null | grep -q "$GROUP" \
      && $PB -c 'Print :Entitlements:com.apple.security.application-groups' "$wplist" 2>/dev/null | grep -q "$GROUP"; then group=1; fi
   echo "widgets: $widgets, app group: $group"
+  # STARWINDOW_BETA = TestFlight-only «Pro (test)» switch. Only testflight.yml with beta=true sets it; a build for
+  # App Review must be uploaded with beta=false (the app never decides this from the sandbox receipt).
+  local flags='$(inherited)'
+  if [ "${BETA:-0}" = 1 ]; then flags='$(inherited) STARWINDOW_BETA'; echo "beta: ON (STARWINDOW_BETA, never submit this build)"; else echo "beta: off"; fi
   local appent="" wext="" wdep="" wprof=""
   [ "$group" = 1 ] && appent="        CODE_SIGN_ENTITLEMENTS: $SRC/Starwindow.entitlements"
   if [ "$widgets" = 1 ]; then
@@ -154,7 +158,8 @@ XML
         CODE_SIGN_IDENTITY: \"Apple Distribution\"
         DEVELOPMENT_TEAM: $team
         PROVISIONING_PROFILE_SPECIFIER: \"$wname\"
-        OTHER_CODE_SIGN_FLAGS: \"--keychain $KEYCHAIN\""
+        OTHER_CODE_SIGN_FLAGS: \"--keychain $KEYCHAIN\"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$flags\""
     [ "$group" = 1 ] && wext="$wext
         CODE_SIGN_ENTITLEMENTS: $SRC/Widgets/widgets.entitlements"
   fi
@@ -194,6 +199,7 @@ $wdep
         DEVELOPMENT_TEAM: $team
         PROVISIONING_PROFILE_SPECIFIER: "$pname"
         OTHER_CODE_SIGN_FLAGS: "--keychain $KEYCHAIN"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$flags"
 $appent
 $wext
 YML
