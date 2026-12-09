@@ -83,7 +83,7 @@ def bundle_id(identifier):
     for b in found:
         if b["attributes"]["identifier"] == identifier:
             return b["id"]
-    name = "Tiny Flips Widgets" if identifier.endswith(".widgets") else "Tiny Flips"
+    name = "Starwindow Widgets" if identifier.endswith(".widgets") else "Starwindow"
     made = call("POST", "bundleIds", {"data": {"type": "bundleIds", "attributes": {
         "identifier": identifier, "name": name, "platform": "IOS"}}})
     print(f"registered bundle id {identifier}")
@@ -139,7 +139,7 @@ def main():
     for identifier in ids:
         print(identifier)
         bid = bundle_id(identifier)
-        pass  # Starwindow: no App Groups (no widget extension yet)
+        pass  # Starwindow: no App Groups (the widget fetches the public feed itself)
         profile(identifier, bid, certs, out_dir)
     return 0
 

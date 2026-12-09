@@ -6,7 +6,7 @@ set -euo pipefail
 
 APP=Starwindow
 BUNDLE=com.yaropvlv.starwindow
-WBUNDLE=com.yaropvlv.starwindow.widgets     # widget extension (app/Starwindow/Widgets), not built yet
+WBUNDLE=com.yaropvlv.starwindow.widgets     # widget extension (app/Starwindow/Widgets); its profile comes from asc-profiles.py too
 GROUP=group.com.yaropvlv.starwindow         # App Group for widgets, later
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/app/$APP"
@@ -35,7 +35,7 @@ signing() {
   # Profiles for the app and the widget extension from the App Store Connect API (ci/asc-profiles.py);
   # without the API key, the stored app profile and no widget extension.
   if [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] && [ -n "${ASC_API_KEY_P8:-}" ] \
-     && python3 -I "$ROOT/ci/asc-profiles.py" "$WORK/profiles" "$BUNDLE"; then
+     && python3 -I "$ROOT/ci/asc-profiles.py" "$WORK/profiles" "$BUNDLE" "$WBUNDLE"; then
     echo "profiles: App Store Connect API (app + widgets)"
   else
     need PROFILE_BASE64
