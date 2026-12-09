@@ -113,13 +113,23 @@ XML
   # the App Group entitlement only if both profiles carry the group (assigning it is a portal step)
   if [ "$widgets" = 1 ] && $PB -c 'Print :Entitlements:com.apple.security.application-groups' "$aplist" 2>/dev/null | grep -q "$GROUP" \
      && $PB -c 'Print :Entitlements:com.apple.security.application-groups' "$wplist" 2>/dev/null | grep -q "$GROUP"; then group=1; fi
-  echo "widgets: $widgets, app group: $group"
+  # aps-environment (silent push) only if the app profile carries it (asc-profiles.py turns the capability on)
+  local push=0 apsenv=""
+  apsenv="$($PB -c 'Print :Entitlements:aps-environment' "$aplist" 2>/dev/null || true)"
+  [ -n "$apsenv" ] && push=1
+  echo "widgets: $widgets, app group: $group, push: $push ${apsenv}"
   # STARWINDOW_BETA = TestFlight-only «Pro (test)» switch. Only testflight.yml with beta=true sets it; a build for
   # App Review must be uploaded with beta=false (the app never decides this from the sandbox receipt).
   local flags='$(inherited)'
   if [ "${BETA:-0}" = 1 ]; then flags='$(inherited) STARWINDOW_BETA'; echo "beta: ON (STARWINDOW_BETA, never submit this build)"; else echo "beta: off"; fi
   local appent="" wext="" wdep="" wprof=""
-  [ "$group" = 1 ] && appent="        CODE_SIGN_ENTITLEMENTS: $SRC/Starwindow.entitlements"
+  if [ "$group" = 1 ] || [ "$push" = 1 ]; then
+    local ent="$BUILD/gen/Starwindow.entitlements"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$ent"
+    [ "$push" = 1 ] && $PB -c "Add :aps-environment string $apsenv" "$ent"
+    if [ "$group" = 1 ]; then $PB -c "Add :com.apple.security.application-groups array" -c "Add :com.apple.security.application-groups:0 string $GROUP" "$ent"; fi
+    appent="        CODE_SIGN_ENTITLEMENTS: gen/Starwindow.entitlements"
+  fi
   if [ "$widgets" = 1 ]; then
     mkdir -p "$BUILD/wsrc"
     cp "$SRC"/Widgets/*.swift "$BUILD/wsrc/"
@@ -228,6 +238,11 @@ XML
     -exportOptionsPlist "$BUILD/ExportOptions.plist" > "$BUILD/export.log" 2>&1 || fail "export" "$BUILD/export.log"
   ls "$BUILD/export/"*.ipa >/dev/null
   echo "archived and exported build $BUILD_NUMBER ($(du -sh "$BUILD/export/"*.ipa | cut -f1))"
+  # signed app check: push entitlement + widget extension (public log: just these values)
+  local app="$BUILD/$APP.xcarchive/Products/Applications/$APP.app"
+  codesign -d --entitlements - --xml "$app" 2>/dev/null > "$BUILD/ent.plist" || true
+  echo "signed aps-environment: $($PB -c 'Print :aps-environment' "$BUILD/ent.plist" 2>/dev/null || echo none)"
+  echo "signed extensions: $(ls "$app/PlugIns" 2>/dev/null | tr '\n' ' ')"
 }
 
 fail() { # public log: error lines only, paths stripped, no source lines

@@ -103,6 +103,17 @@ def app_groups_on(bid):
         print(f"  App Groups capability not enabled ({e})")
 
 
+def push_on(bid):
+    """Push Notifications on the app id (silent push wakes the app at local midnight); profiles made after this carry aps-environment."""
+    caps = call("GET", f"bundleIds/{bid}/bundleIdCapabilities")["data"]
+    if any(c["attributes"].get("capabilityType") == "PUSH_NOTIFICATIONS" for c in caps):
+        return
+    call("POST", "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities",
+         "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
+         "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}})
+    print("  Push Notifications capability enabled")
+
+
 def certificates():
     ids = []
     for kind in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
@@ -139,7 +150,9 @@ def main():
     for identifier in ids:
         print(identifier)
         bid = bundle_id(identifier)
-        pass  # Starwindow: no App Groups (the widget fetches the public feed itself)
+        # Starwindow: no App Groups (the widget fetches the public feed itself); push only on the app
+        if not identifier.endswith(".widgets"):
+            push_on(bid)
         profile(identifier, bid, certs, out_dir)
     return 0
 
