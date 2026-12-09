@@ -9,7 +9,9 @@ set -uo pipefail
 APP="$1"; BUNDLE="$2"; OUT="${3:-out}"; SCENES="${4:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$OUT"
-log() { echo "[$(date +%T)] $*" | tee -a "$OUT/iphone.log"; }
+# SIM_KIND: iphone (default) | ipad13 | ipad11 (iPad Pro/Air 13" or 11"). Shots are named <kind>-<scene>.png.
+KIND="${SIM_KIND:-iphone}"; PFX="$KIND"
+log() { echo "[$(date +%T)] $*" | tee -a "$OUT/$PFX.log"; }
 . "$ROOT/ci/bounded.sh"
 
 # A current regular iPhone on the newest iOS runtime (no Duo, no Plus/Max: the common size).
@@ -18,13 +20,16 @@ import json,re,sys
 d=json.load(sys.stdin)["devices"]
 def ver(rt):
     m=re.search(r"iOS-(\d+)-(\d+)",rt); return (int(m.group(1)),int(m.group(2))) if m else (0,0)
-c=[(ver(rt),("Pro" in x["name"]),x["name"],x["udid"]) for rt,xs in d.items() if "iOS" in rt for x in xs
-   if x["name"].startswith("iPhone") and not re.search(r"Duo|Max|Plus|Air|SE|mini|Fold",x["name"])]
+kind=sys.argv[1]
+def ok(n):
+    if kind=="iphone": return n.startswith("iPhone") and not re.search(r"Duo|Max|Plus|Air|SE|mini|Fold",n)
+    return n.startswith("iPad") and (kind[4:]+"-inch") in n
+c=[(ver(rt),("Pro" in x["name"]),x["name"],x["udid"]) for rt,xs in d.items() if "iOS" in rt for x in xs if ok(x["name"])]
 c.sort(reverse=True)
-print(c[0][3] if c else "")')"
-[ -n "$UDID" ] || { log "no plain iPhone simulator on this image"; exit 2; }
+print(c[0][3] if c else "")' "$KIND")"
+[ -n "$UDID" ] || { log "no $KIND simulator on this image"; exit 2; }
 NAME="$(bounded 120 xcrun simctl list devices -j | python3 -c "import json,sys;print(next(x['name'] for xs in json.load(sys.stdin)['devices'].values() for x in xs if x['udid']=='$UDID'))")"
-log "iPhone simulator: $NAME"
+log "$KIND simulator: $NAME"
 . "$ROOT/ci/soft-keyboard.sh"; no_hw_keyboard "$UDID"
 simctl boot "$UDID" 2>/dev/null; SIMCTL_LIMIT=600 simctl bootstatus "$UDID" -b >/dev/null
 log "booted"
@@ -63,7 +68,7 @@ scene() {  # name video args...
   case " $* " in *" -orient landscape "*) wide=1;; esac
   local rec=""
   if [ "$video" = 1 ]; then
-    xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/iphone-$name.mp4" >/dev/null 2>&1 &
+    xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$PFX-$name.mp4" >/dev/null 2>&1 &
     rec=$!; sleep 2
   fi
   simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null || log "launch failed: $name"
@@ -72,12 +77,12 @@ scene() {  # name video args...
   else
     sleep "$wait"
   fi
-  grab "$OUT/iphone-$name.png"
-  [ "$wide" = 1 ] && [ -s "$OUT/iphone-$name.png" ] && sips -r 270 "$OUT/iphone-$name.png" >/dev/null
+  grab "$OUT/$PFX-$name.png"
+  [ "$wide" = 1 ] && [ -s "$OUT/$PFX-$name.png" ] && sips -r 270 "$OUT/$PFX-$name.png" >/dev/null
   # `-shot.home 1`: quit the app and shoot the home screen (the app icon)
   case " $* " in *" -shot.home 1 "*)
     simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1; sleep 4
-    grab "$OUT/iphone-$name-home.png";;
+    grab "$OUT/$PFX-$name-home.png";;
   esac
   return 0
 }
@@ -97,13 +102,13 @@ if [ -n "$SCENES" ] && [ -f "$SCENES" ]; then
 else
   scene app 0
 fi
-ls -la "$OUT" | grep iphone | tee -a "$OUT/iphone.log"
+ls -la "$OUT" | grep "$PFX" | tee -a "$OUT/$PFX.log"
 # The app's own errors (Logger subsystem = the executable name, AppIDs.logSubsystem) for scenes that render wrong on CI.
 # Our own lines first and kept whole (system errors from AVFoundation/CoreVideo used to push them out of the cap).
 bounded 120 xcrun simctl spawn "$UDID" log show --last 60m --style compact \
-  --predicate "subsystem == \"$(basename "$APP" .app)\"" 2>/dev/null | tail -n 1500 > "$OUT/iphone-app-log.txt" || true
-echo "---- system errors in the $(basename "$APP" .app) process (last 300)" >> "$OUT/iphone-app-log.txt"
+  --predicate "subsystem == \"$(basename "$APP" .app)\"" 2>/dev/null | tail -n 1500 > "$OUT/$PFX-app-log.txt" || true
+echo "---- system errors in the $(basename "$APP" .app) process (last 300)" >> "$OUT/$PFX-app-log.txt"
 bounded 120 xcrun simctl spawn "$UDID" log show --last 60m --style compact \
   --predicate "process == \"$(basename "$APP" .app)\" AND messageType == error AND subsystem != \"$(basename "$APP" .app)\"" 2>/dev/null \
-  | tail -n 300 >> "$OUT/iphone-app-log.txt" || true
+  | tail -n 300 >> "$OUT/$PFX-app-log.txt" || true
 simctl shutdown "$UDID" || true

@@ -11,7 +11,7 @@ on:
         description: pavlov65-ship-it/starwindow ref
         default: main
       mode:
-        description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | build (compile check)
+        description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | ipad (iPad 13 and 11 inch, two jobs) | plain (iphone + both iPads) | build (compile check)
         default: all
       langs:
         description: plain iPhone capture languages, space-separated (en ru es de)
@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(inputs.mode == 'all' && '["duo","iphone"]' || inputs.mode == 'duo' && '["duo"]' || '["iphone"]') }}
+        target: ${{ fromJSON(inputs.mode == 'all' && '["duo","iphone"]' || inputs.mode == 'duo' && '["duo"]' || inputs.mode == 'ipad' && '["ipad13","ipad11"]' || inputs.mode == 'plain' && '["iphone","ipad13","ipad11"]' || '["iphone"]') }}
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -77,6 +77,13 @@ jobs:
         run: |
           BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "build/$APP.app/Info.plist")"
           bash ci/iphone-shots.sh "build/$APP.app" "$BUNDLE" out "app/$APP/ci-iphone-scenes.txt"
+      - name: iPad capture
+        if: startsWith(matrix.target, 'ipad') && env.MODE != 'build'
+        timeout-minutes: 60
+        run: |
+          BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "build/$APP.app/Info.plist")"
+          SCENES="app/$APP/ci-ipad-scenes.txt"; [ -f "$SCENES" ] || SCENES="app/$APP/ci-iphone-scenes.txt"
+          SIM_KIND="${{ matrix.target }}" bash ci/iphone-shots.sh "build/$APP.app" "$BUNDLE" out "$SCENES"
       - name: Keep only pictures
         if: always()
         run: |

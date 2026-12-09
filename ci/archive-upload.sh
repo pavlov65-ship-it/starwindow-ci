@@ -85,6 +85,10 @@ archive() {
   $PB -c "Set :CFBundleVersion $BUILD_NUMBER" "$plist"
   $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$plist"
   local min; min="$($PB -c 'Print :MinimumOSVersion' "$plist" 2>/dev/null || echo 18.0)"
+  # Universal app when the source Info.plist lists device family 2 (iPad); TARGETED_DEVICE_FAMILY wins over the plist.
+  local family=1
+  if $PB -c 'Print :UIDeviceFamily' "$plist" 2>/dev/null | grep -qw 2; then family="1,2"; fi
+  echo "device family: $family"
   $PB -c "Delete :MinimumOSVersion" "$plist" 2>/dev/null || true
   icon "$BUILD/gen/Assets.xcassets"
   # Privacy manifest (required-reason APIs: UserDefaults, system uptime) unless the app ships its own.
@@ -166,7 +170,7 @@ XML
         PRODUCT_BUNDLE_IDENTIFIER: $WBUNDLE
         INFOPLIST_FILE: gen/Widgets-Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        TARGETED_DEVICE_FAMILY: \"1\"
+        TARGETED_DEVICE_FAMILY: \"$family\"
         SWIFT_VERSION: \"5.0\"
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
@@ -208,7 +212,7 @@ $wdep
         INFOPLIST_FILE: gen/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "$family"
         SWIFT_VERSION: "5.0"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         CODE_SIGN_STYLE: Manual

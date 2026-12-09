@@ -84,7 +84,7 @@ cp "$SRC/Info.plist" "$OUT/Info.plist"
 # a failure only skips the icon.
 if [ -d "$SRC/Assets.xcassets" ]; then
   if xcrun actool "$SRC/Assets.xcassets" --compile "$OUT" --platform iphonesimulator --minimum-deployment-target "$MIN" \
-       --app-icon AppIcon --target-device iphone --output-partial-info-plist "$ROOT/build/icon-partial.plist" \
+       --app-icon AppIcon --target-device iphone $(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$SRC/Info.plist" 2>/dev/null | grep -qw 2 && echo "--target-device ipad") --output-partial-info-plist "$ROOT/build/icon-partial.plist" \
        --output-format human-readable-text --errors > "$ROOT/build/actool.log" 2>&1 \
      && /usr/libexec/PlistBuddy -c "Merge $ROOT/build/icon-partial.plist" "$OUT/Info.plist" >/dev/null; then
     echo "icon: $SRC/Assets.xcassets compiled"
