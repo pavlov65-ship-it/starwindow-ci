@@ -117,16 +117,20 @@ XML
   local push=0 apsenv=""
   apsenv="$($PB -c 'Print :Entitlements:aps-environment' "$aplist" 2>/dev/null || true)"
   [ -n "$apsenv" ] && push=1
-  echo "widgets: $widgets, app group: $group, push: $push ${apsenv}"
+  # iCloud key-value storage (favorites + album settings) only if the app profile carries it
+  local kvs=0
+  $PB -c 'Print :Entitlements:com.apple.developer.ubiquity-kvstore-identifier' "$aplist" >/dev/null 2>&1 && kvs=1
+  echo "widgets: $widgets, app group: $group, push: $push ${apsenv}, icloud kvs: $kvs"
   # STARWINDOW_BETA = TestFlight-only «Pro (test)» switch. Only testflight.yml with beta=true sets it; a build for
   # App Review must be uploaded with beta=false (the app never decides this from the sandbox receipt).
   local flags='$(inherited)'
   if [ "${BETA:-0}" = 1 ]; then flags='$(inherited) STARWINDOW_BETA'; echo "beta: ON (STARWINDOW_BETA, never submit this build)"; else echo "beta: off"; fi
   local appent="" wext="" wdep="" wprof=""
-  if [ "$group" = 1 ] || [ "$push" = 1 ]; then
+  if [ "$group" = 1 ] || [ "$push" = 1 ] || [ "$kvs" = 1 ]; then
     local ent="$BUILD/gen/Starwindow.entitlements"
     printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$ent"
     [ "$push" = 1 ] && $PB -c "Add :aps-environment string $apsenv" "$ent"
+    [ "$kvs" = 1 ] && $PB -c "Add :com.apple.developer.ubiquity-kvstore-identifier string $team.$BUNDLE" "$ent"
     if [ "$group" = 1 ]; then $PB -c "Add :com.apple.security.application-groups array" -c "Add :com.apple.security.application-groups:0 string $GROUP" "$ent"; fi
     appent="        CODE_SIGN_ENTITLEMENTS: gen/Starwindow.entitlements"
   fi
@@ -242,6 +246,7 @@ XML
   local app="$BUILD/$APP.xcarchive/Products/Applications/$APP.app"
   codesign -d --entitlements - --xml "$app" 2>/dev/null > "$BUILD/ent.plist" || true
   echo "signed aps-environment: $($PB -c 'Print :aps-environment' "$BUILD/ent.plist" 2>/dev/null || echo none)"
+  echo "signed icloud kvs: $($PB -c 'Print :com.apple.developer.ubiquity-kvstore-identifier' "$BUILD/ent.plist" >/dev/null 2>&1 && echo yes || echo none)"
   echo "signed extensions: $(ls "$app/PlugIns" 2>/dev/null | tr '\n' ' ')"
 }
 

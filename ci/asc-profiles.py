@@ -138,6 +138,22 @@ def profile(identifier, bid, certs, out_dir):
     print(f"  profile '{name}' written")
 
 
+def icloud_on(bid):
+    """iCloud on the app id: profiles made after this carry ubiquity-kvstore-identifier (favorites and album
+    settings sync through iCloud key-value storage). Not fatal: without it the app simply keeps them local."""
+    caps = call("GET", f"bundleIds/{bid}/bundleIdCapabilities")["data"]
+    if any(c["attributes"].get("capabilityType") == "ICLOUD" for c in caps):
+        return
+    try:
+        call("POST", "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities",
+             "attributes": {"capabilityType": "ICLOUD",
+                            "settings": [{"key": "ICLOUD_VERSION", "options": [{"key": "XCODE_6"}]}]},
+             "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}})
+        print("  iCloud capability enabled")
+    except RuntimeError as e:
+        print(f"  iCloud capability not enabled ({e})")
+
+
 def main():
     global TOKEN
     if len(sys.argv) < 3:
@@ -150,9 +166,10 @@ def main():
     for identifier in ids:
         print(identifier)
         bid = bundle_id(identifier)
-        # Starwindow: no App Groups (the widget fetches the public feed itself); push only on the app
+        # Starwindow: no App Groups (the widget fetches the public feed itself); push + iCloud KVS only on the app
         if not identifier.endswith(".widgets"):
             push_on(bid)
+            icloud_on(bid)
         profile(identifier, bid, certs, out_dir)
     return 0
 
