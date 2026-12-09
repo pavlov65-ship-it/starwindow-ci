@@ -7,7 +7,7 @@ set -euo pipefail
 APP=Starwindow
 BUNDLE=com.yaropvlv.starwindow
 WBUNDLE=com.yaropvlv.starwindow.widgets     # widget extension (app/Starwindow/Widgets); its profile comes from asc-profiles.py too
-GROUP=group.com.yaropvlv.starwindow         # App Group for widgets, later
+GROUP=group.com.yaropvlv.starwindow         # App Group: widget reads the app's photo + favorites (assigned in the portal 2026-12-09)
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/app/$APP"
 BUILD="$ROOT/build/tf"
@@ -247,6 +247,12 @@ XML
   codesign -d --entitlements - --xml "$app" 2>/dev/null > "$BUILD/ent.plist" || true
   echo "signed aps-environment: $($PB -c 'Print :aps-environment' "$BUILD/ent.plist" 2>/dev/null || echo none)"
   echo "signed icloud kvs: $($PB -c 'Print :com.apple.developer.ubiquity-kvstore-identifier' "$BUILD/ent.plist" >/dev/null 2>&1 && echo yes || echo none)"
+  echo "signed app group: $($PB -c 'Print :com.apple.security.application-groups' "$BUILD/ent.plist" 2>/dev/null | grep -q "$GROUP" && echo yes || echo none)"
+  local wx="$app/PlugIns/StarwindowWidgets.appex"
+  if [ -d "$wx" ]; then
+    codesign -d --entitlements - --xml "$wx" 2>/dev/null > "$BUILD/went.plist" || true
+    echo "signed widget app group: $($PB -c 'Print :com.apple.security.application-groups' "$BUILD/went.plist" 2>/dev/null | grep -q "$GROUP" && echo yes || echo none)"
+  fi
   echo "signed extensions: $(ls "$app/PlugIns" 2>/dev/null | tr '\n' ' ')"
 }
 

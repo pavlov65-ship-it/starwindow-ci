@@ -8,10 +8,11 @@ For each bundle id: registers it if missing (iOS), turns on the App Groups capab
 fresh IOS_APP_STORE profile named "Starwindow CI <bundle id>" (an older one of that name is deleted
 first) with every distribution certificate of the team. Writes OUT_DIR/<bundle id>.mobileprovision.
 
-Limit: the API can enable the App Groups capability but cannot create the group or assign
-group.com.yaropvlv.<app> to an App ID; that is one click per App ID in the developer portal
-(Identifiers -> the App ID -> App Groups -> Configure). Until then the profiles carry no group and
-archive-upload.sh signs without the group entitlement (widgets fall back to the classic face)."""
+Limit: the API can enable the App Groups capability but cannot create the group or assign it to an App ID.
+group.com.yaropvlv.starwindow was made and assigned to both App IDs in the developer portal on 2026-12-09
+(Identifiers -> the App ID -> App Groups -> Configure), so fresh profiles carry it. Without it the profiles
+carry no group and archive-upload.sh signs without the group entitlement (the widget then fetches the feed
+itself and shows no Favorite button)."""
 import base64
 import json
 import os
@@ -166,7 +167,8 @@ def main():
     for identifier in ids:
         print(identifier)
         bid = bundle_id(identifier)
-        # Starwindow: no App Groups (the widget fetches the public feed itself); push + iCloud KVS only on the app
+        # App Group on both (widget reads the app's photo + favorites, its heart reaches the app); push + iCloud KVS only on the app
+        app_groups_on(bid)
         if not identifier.endswith(".widgets"):
             push_on(bid)
             icloud_on(bid)
