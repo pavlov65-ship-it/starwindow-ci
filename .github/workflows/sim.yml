@@ -26,7 +26,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: starwindow-sim
+  # one group per app ref: two workers on main and `next` must not cancel each other's runs (2026-12-09)
+  group: starwindow-sim-${{ inputs.ref || 'main' }}
   cancel-in-progress: true
 jobs:
   shots:
