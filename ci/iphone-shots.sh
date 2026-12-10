@@ -66,6 +66,13 @@ scene() {  # name video args...
   simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1
   local wide=0
   case " $* " in *" -orient landscape "*) wide=1;; esac
+  # store shots (`-day YYYY-MM-DD`): status bar 9:41 on that day, full battery and signal (Apple's marketing look)
+  local day; day="$(printf ' %s ' "$*" | sed -n 's/.* -day \([0-9-]*\) .*/\1/p')"
+  if [ -n "$day" ]; then
+    bounded 60 xcrun simctl status_bar "$UDID" override --time "${day}T09:41:00$(date +%z | sed 's/\(..\)$/:\1/')" \
+      --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
+      --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || log "status_bar override failed: $name"
+  fi
   local rec=""
   if [ "$video" = 1 ]; then
     xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$PFX-$name.mp4" >/dev/null 2>&1 &
