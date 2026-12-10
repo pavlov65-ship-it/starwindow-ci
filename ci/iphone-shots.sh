@@ -69,9 +69,12 @@ scene() {  # name video args...
   # store shots (`-day YYYY-MM-DD`): status bar 9:41 on that day, full battery and signal (Apple's marketing look)
   local day; day="$(printf ' %s ' "$*" | sed -n 's/.* -day \([0-9-]*\) .*/\1/p')"
   if [ -n "$day" ]; then
-    bounded 60 xcrun simctl status_bar "$UDID" override --time "${day}T09:41:00$(date +%z | sed 's/\(..\)$/:\1/')" \
-      --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
-      --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || log "status_bar override failed: $name"
+    local sb=(--dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100) err
+    err="$(bounded 60 xcrun simctl status_bar "$UDID" override --time "${day}T09:41:00Z" "${sb[@]}" 2>&1 >/dev/null)" || {
+      log "status_bar ISO time failed ($name): $(printf %s "$err" | tail -n 2 | tr '\n' ' ' | cut -c1-200)"
+      err="$(bounded 60 xcrun simctl status_bar "$UDID" override --time 9:41 2>&1 >/dev/null)" ||
+        log "status_bar override failed ($name): $(printf %s "$err" | tail -n 2 | tr '\n' ' ' | cut -c1-200)"
+    }
   fi
   local rec=""
   if [ "$video" = 1 ]; then
