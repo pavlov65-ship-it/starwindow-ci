@@ -11,7 +11,7 @@ on:
         description: pavlov65-ship-it/starwindow ref
         default: main
       mode:
-        description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | ipad (iPad 13 and 11 inch, two jobs) | plain (iphone + both iPads) | build (compile check)
+        description: iphone (plain iPhone capture) | duo (iPhone Duo capture) | all (both, two parallel jobs) | ipad (iPad 13 and 11 inch, two jobs) | plain (iphone + both iPads) | store (iphone + iPad 13, the App Store sizes) | build (compile check)
         default: all
       langs:
         description: plain iPhone capture languages, space-separated (en ru es de)
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(inputs.mode == 'all' && '["duo","iphone"]' || inputs.mode == 'duo' && '["duo"]' || inputs.mode == 'ipad' && '["ipad13","ipad11"]' || inputs.mode == 'plain' && '["iphone","ipad13","ipad11"]' || '["iphone"]') }}
+        target: ${{ fromJSON(inputs.mode == 'all' && '["duo","iphone"]' || inputs.mode == 'duo' && '["duo"]' || inputs.mode == 'ipad' && '["ipad13","ipad11"]' || inputs.mode == 'plain' && '["iphone","ipad13","ipad11"]' || inputs.mode == 'store' && '["iphone","ipad13"]' || '["iphone"]') }}
     runs-on: xcode-27
     timeout-minutes: 90
     env:
