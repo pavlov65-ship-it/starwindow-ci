@@ -64,8 +64,8 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
-      - name: LockMatch test
-        run: if [ -f app/Tests/lockmatch/run.sh ]; then bash app/Tests/lockmatch/run.sh; fi
+      - name: Full check test
+        run: if [ -f app/Tests/fullcheck/run.sh ]; then bash app/Tests/fullcheck/run.sh; fi
       - name: Build for simulator
         run: BETA="${{ inputs.beta && '1' || '0' }}" bash ci/build-sim.sh "$APP"
       - name: Duo capture
