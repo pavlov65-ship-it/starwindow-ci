@@ -9,10 +9,16 @@ set -uo pipefail
 APP="$1"; BUNDLE="$2"; OUT="${3:-out}"; SCENES="${4:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$OUT"
-# SIM_KIND: iphone (default) | ipad13 | ipad11 (iPad Pro/Air 13" or 11"). Shots are named <kind>-<scene>.png.
+# SIM_KIND: iphone (default) | small (the smallest iPhone this iOS runs on) | ipad13 | ipad11 (iPad Pro/Air 13" or 11"). Shots are named <kind>-<scene>.png.
 KIND="${SIM_KIND:-iphone}"; PFX="$KIND"
 log() { echo "[$(date +%T)] $*" | tee -a "$OUT/$PFX.log"; }
 . "$ROOT/ci/bounded.sh"
+
+if [ "$KIND" = small ]; then
+  for t in iPhone-SE-3rd-generation iPhone-13-mini iPhone-12-mini iPhone-16e; do
+    bounded 120 xcrun simctl create small-iphone "com.apple.CoreSimulator.SimDeviceType.$t" >/dev/null 2>&1 && { log "small: $t"; break; }
+  done
+fi
 
 # A current regular iPhone on the newest iOS runtime (no Duo, no Plus/Max: the common size).
 UDID="$(bounded 120 xcrun simctl list devices available -j | python3 -c '
@@ -22,6 +28,7 @@ def ver(rt):
     m=re.search(r"iOS-(\d+)-(\d+)",rt); return (int(m.group(1)),int(m.group(2))) if m else (0,0)
 kind=sys.argv[1]
 def ok(n):
+    if kind=="small": return n=="small-iphone"
     if kind=="iphone": return n.startswith("iPhone") and not re.search(r"Duo|Max|Plus|Air|SE|mini|Fold",n)
     return n.startswith("iPad") and (kind[4:]+"-inch") in n
 c=[(ver(rt),("Pro" in x["name"]),x["name"],x["udid"]) for rt,xs in d.items() if "iOS" in rt for x in xs if ok(x["name"])]
